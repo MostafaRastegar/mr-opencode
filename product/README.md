@@ -207,6 +207,12 @@ still stops for approval between the diagnosis and the edit, so a wrong root cau
 costs one message instead of a full run. Override the classification with `quick:`,
 `standard:`, or `full:` as the first word of the request.
 
+An effort level is not locked. If discovery shows the change touches schema,
+auth, payments, migrations, API contracts, a new dependency, or infrastructure,
+the Orchestrator promotes the run to the matching level, reports the trigger in
+one line, and continues — an explicit `quick:` prefix does not waive the
+trigger, and the level is never lowered without the human's explicit approval.
+
 ### Stopping a running agent
 
 Subagents run in the background, but they are interruptible, so a wrong direction
@@ -270,6 +276,10 @@ use `small_model`; it is deprecated in V2.
 - Acceptance criteria are machine-readable: each one carries a `verify:` command
   (or `manual:`), `[x]` requires an `evidence:` note, and `[~]` requires a
   `reason:`. `check-acceptance` reports the gap instead of trusting a tick.
+  `verify-acceptance` is the enforcement counterpart: before final approval it
+  re-runs every confirmed criterion's `verify:` command, compares the real exit
+  code with the recorded evidence, and records the current `git HEAD`. A
+  mismatch is a false pass and blocks delivery.
 - `README.md` is a deliverable: the Orchestrator checks it before review and the
   Reviewer flags stale documentation for user-facing changes.
 - `CHANGELOG.md` is written only after the human's final approval, by the

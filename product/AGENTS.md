@@ -58,6 +58,11 @@ each field, so an incomplete plan is visible before implementation.
   when no automated check exists.
 - `check-acceptance` never executes the verify commands. Run them through the
   normal shell permissions; it only reports missing fields.
+- `verify-acceptance` is the enforcement counterpart: before asking for final
+  approval, the Orchestrator runs it, it re-executes every confirmed criterion's
+  `verify:` command, compares the real exit code with the recorded evidence, and
+  records the current `git HEAD`. A claimed-versus-actual mismatch is a false
+  pass and blocks delivery.
 - A plan that omits `verify:` on a criterion is incomplete. The Architect must fix
   it before the plan gate.
 
@@ -250,8 +255,8 @@ human asked for.
    allowed while CRITICAL decreases, up to two rounds; flat or rising CRITICAL
    stops the run. CRITICAL must reach zero.
 7. Orchestrator reports evidence (test exit code, severity counts and round
-   history, acceptance status, README state) and asks for final approval. It never
-   pushes.
+   history, acceptance status including the `verify-acceptance` result, README
+   state) and asks for final approval. It never pushes.
 8. After explicit final approval, the Orchestrator has the Implementer add the
    `CHANGELOG.md` entry, verifies it, then refreshes the template (see "Project
    growth") and only then marks the work done.
@@ -262,7 +267,12 @@ or from an explicit `quick:` / `standard:` / `full:` prefix. `quick` is one
 Implementer dispatch with a diagnosis → approval → fix gate and no plan, state,
 review, or documentation tail. A running subagent can be interrupted at any time
 (`↓` then `Ctrl+D` in the TUI, or `opencode api post /api/session/<id>/interrupt`),
-so the human is never forced to wait out a wrong direction.
+so the human is never forced to wait out a wrong direction. An effort level is
+decided once but never locked: if the work turns out to touch schema, auth,
+payments, migrations, API contracts, a new dependency, or infrastructure, the
+Orchestrator promotes the run to the matching level with a one-line report
+before continuing, and never de-escalates without the human's explicit
+approval. An explicit `quick:` prefix does not waive that trigger.
 
 Subagents start with fresh context and cannot talk to the human, so every handoff
 must carry the feature slug, plan path, review path, diff scope, prior findings,

@@ -1,5 +1,5 @@
-// Registers four stack-neutral helper tools: db-status, check-file,
-// check-acceptance, secret-audit.
+// Registers five stack-neutral helper tools: db-status, check-file,
+// check-acceptance, verify-acceptance, secret-audit.
 // V2 has no `.opencode/tools/`; tools come from a plugin via ctx.tool.transform.
 // No imports outside node: builtins, so the plugin loads in a bare project.
 //
@@ -124,6 +124,46 @@ const run = (cmd, args, cwd, timeout = 60_000) =>
       resolve({ code: error?.code ?? 0, stdout, stderr })
     })
   })
+
+// Split a verify command into [{ text, meta }], honoring single and double
+// quotes. `meta` marks tokens containing unquoted shell metacharacters: with
+// execFile (no shell) those would be passed through literally and would not do
+// what the plan author meant, so the caller refuses instead of guessing.
+const SHELL_META = /[|;&<>$`\\()]/
+
+const shellSplit = (command) => {
+  const tokens = []
+  let current = ""
+  let quote = null
+  let meta = false
+  const push = () => {
+    if (current) tokens.push({ text: current, meta })
+    current = ""
+    meta = false
+  }
+  for (const char of String(command ?? "")) {
+    if (quote) {
+      if (char === quote) quote = null
+      else current += char
+    } else if (char === '"' || char === "'") {
+      quote = char
+    } else if (/\s/.test(char)) {
+      push()
+    } else {
+      if (SHELL_META.test(char)) meta = true
+      current += char
+    }
+  }
+  push()
+  return tokens
+}
+
+// Extract "exit N" from a recorded evidence string, or null when the claim is
+// not an exit-code claim and cannot be compared automatically.
+const claimedExit = (evidence) => {
+  const match = /exit\s+(\d+)/i.exec(String(evidence ?? ""))
+  return match ? Number(match[1]) : null
+}
 
 async function loadProfile(directory) {
   try {
@@ -321,6 +361,101 @@ export default {
           ]
 
           return { content: output.join("\n") }
+        },
+      })
+
+      editor.add({
+        name: "verify-acceptance",
+        description:
+          "Re-run every confirmed acceptance criterion's verify command from a plan, compare the real exit code with the recorded evidence, and report the current git revision. A mismatch is a false pass and blocks delivery.",
+        input: {
+          type: "object",
+          properties: {
+            planFile: {
+              type: "string",
+              description: "Project-relative plan path, for example .opencode/plans/feature-x.md",
+            },
+          },
+          required: ["planFile"],
+          additionalProperties: false,
+        },
+        options: { codemode: true },
+        execute: async (input) => {
+          const planFile = String(input.planFile ?? "").replace(/^\.\//, "")
+          if (!planFile) return { content: "verify-acceptance needs a plan path." }
+
+          const root = resolve(directory)
+          const target = resolve(root, planFile)
+          if (target !== root && !target.startsWith(root + sep)) {
+            return { content: `Refusing to read outside the project: ${planFile}` }
+          }
+
+          let content
+          try {
+            content = await readFile(target, "utf8")
+          } catch {
+            return { content: `Could not read ${planFile}. Check the path.` }
+          }
+
+          const items = parseAcceptance(content)
+          const confirmed = items.filter((item) => item.status === "confirmed" && item.verify && !/^manual:/i.test(item.verify))
+          const manual = items.filter((item) => item.status === "confirmed" && item.verify && /^manual:/i.test(item.verify))
+          const pending = items.filter((item) => item.status === "pending")
+
+          if (confirmed.length === 0 && manual.length === 0) {
+            return {
+              content:
+                `Nothing to verify in ${planFile}: no confirmed criterion carries a verify command. ` +
+                (pending.length > 0 ? `${pending.length} criterion remains pending.` : ""),
+            }
+          }
+
+          const revision = await run("git", ["rev-parse", "HEAD"], directory)
+          const head = revision.code === 0 ? revision.stdout.trim() : "(unknown revision)"
+
+          const lines = [`Revision: ${head}`]
+          const falsePasses = []
+          let executed = 0
+
+          for (const item of confirmed) {
+            const tokens = shellSplit(item.verify)
+            if (tokens.length === 0 || tokens.some((token) => token.meta)) {
+              lines.push(`- ${item.id} line ${item.line}: SKIPPED — verify must be one simple command without unquoted shell metacharacters: \`${item.verify}\``)
+              continue
+            }
+            const [cmd, ...args] = tokens.map((token) => token.text)
+            const { code, stdout, stderr } = await run(cmd, args, directory, 120_000)
+            executed += 1
+            const claim = claimedExit(item.evidence)
+            const verdict =
+              claim === null
+                ? "CLAIM NOT COMPARABLE — compare the evidence text manually"
+                : claim === code
+                  ? "MATCH"
+                  : "FALSE PASS"
+            if (verdict === "FALSE PASS") falsePasses.push(item.id)
+            const tail = (stdout || stderr).trim().split("\n").slice(-3).join(" | ")
+            lines.push(
+              `- ${item.id} line ${item.line}: verify \`${item.verify}\` → exit ${code}` +
+                ` | claimed: ${item.evidence ?? "(none)"} | ${verdict}${tail ? ` | last output: ${tail}` : ""}`,
+            )
+          }
+          for (const item of manual) {
+            lines.push(`- ${item.id} line ${item.line}: manual check — not executed: ${item.verify}`)
+          }
+
+          lines.push(`Summary: ${executed} executed, ${confirmed.length - executed} skipped, ${manual.length} manual, ${pending.length} pending`)
+
+          if (falsePasses.length > 0) {
+            lines.push(
+              `FALSE PASS — delivery blocked: ${falsePasses.join(", ")} claim success the verify command did not reproduce. ` +
+                "Fix the code or correct the evidence, then re-run verify-acceptance before final approval.",
+            )
+          } else {
+            lines.push("No false pass found among the executed criteria. This is the verification run at this revision; re-run it after any new change.")
+          }
+
+          return { content: lines.join("\n") }
         },
       })
 

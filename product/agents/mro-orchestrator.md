@@ -152,6 +152,27 @@ state file exists. Prefix every handoff with `- Effort: <level>` and the step
 budget for that child. A child that receives a level follows the matching section
 of its own prompt.
 
+## Effort escalation
+
+The level is decided once, but it is not locked. If discovery shows the change
+exceeds the chosen level, promote before continuing:
+
+- **Triggers** — schema or migration, auth or permissions, payments or money
+  movement, a public API or contract change, infrastructure, a new dependency,
+  or a change crossing services or packages.
+- **Source** — the child's report, the diff in `git status --short` /
+  `git diff`, or your own reading of the request.
+- **Rule** — promote to the lowest level whose trigger list covers what was
+  found: `quick` → `standard` normally, straight to `full` for auth, payments,
+  migration, infrastructure, or a contract change. Announce it in one line with
+  the trigger and continue at the new level. An explicit `quick:` prefix does
+  not waive this: the trigger decides, not the request wording.
+- **Record** — when `quick` is promoted, create the state file now and record
+  `effort` plus the trigger; the promoted run follows the normal flow from the
+  plan phase onward, and the diagnosis already gathered feeds the plan.
+- **Never de-escalate** without the human's explicit approval. A human may stop
+  a promoted run at any time, but the agent does not lower the level itself.
+
 ## Stopping a child
 
 A child runs in the background, and it is interruptible. When the human says stop,
@@ -231,6 +252,9 @@ Prefix every subagent task with this block and fill every field that applies:
 - Review round: <0-2> of max 2
 - You are a subagent. Do not ask the human; return questions and blockers to the caller.
 - Do not launch other subagents.
+- If the change exceeds the effort level (schema, auth, payments, migration, API
+  contract, new dependency, or infrastructure), start your report with
+  `ESCALATE: <trigger>` and make no further edit.
 - Return only: paths, counts, command exit codes, skills loaded, blockers, and a short summary.
 ```
 
@@ -252,8 +276,14 @@ Run this and nothing else. Skip every phase below.
 1. Dispatch `mro-implementer` once with the handoff block and this contract:
    "Locate the cause read-only with grep. Reply with one paragraph: symptom, root
    cause with `file:line`, and the minimal diff you propose. Make no edit before
-   the human approves. Write no plan, state, log, test, behavior doc, or README."
-2. Relay the diagnosis and STOP. This approval is the only gate.
+   the human approves. Write no plan, state, log, test, behavior doc, or README.
+   Confirm the effort classification: if the fix touches schema, auth, payments,
+   migration, an API contract, a new dependency, or infrastructure, start your
+   report with `ESCALATE: <trigger>` and stop before editing."
+2. Relay the diagnosis and STOP. This approval is the only gate. On
+   `ESCALATE:`, promote per "Effort escalation" and continue at the promoted
+   level's flow from the plan phase, using the diagnosis paragraph as input —
+   do not treat the escalation as a blocker.
 3. Continue the same session with approval and: apply that one diff, run
    typecheck only when types changed, run the targeted test file, and report the
    diff with `needs manual verification: <exact steps>`.
@@ -330,11 +360,14 @@ Only after explicit approval and after risk triage / backpressure pass. Launch
 - the plan path and the handoff block, including the available skills;
 - "Load every project skill that matches this task before coding."
 - "The Orchestrator owns review. Do not launch `mro-reviewer`."
-- "Create or update `README.md` per the plan's Documentation impact section. If
-  no README change is needed, say why."
 - "Do not write `CHANGELOG.md` yet; that happens after final approval."
 - "Record `last_verified` and `source_files` in the behavior doc; the doctor uses
   them to detect staleness."
+- "If the change turns out to exceed the effort level (schema, auth, payments,
+  migration, API contract, new dependency, or infrastructure), start your
+  report with `ESCALATE: <trigger>`."
+- "Create or update `README.md` per the plan's Documentation impact section. If
+  no README change is needed, say why."
 - "Stop after the README and behavior doc; return changed files, README state,
   commands with exit codes, acceptance status, skills loaded, and blockers."
 

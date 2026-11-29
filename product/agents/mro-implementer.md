@@ -126,7 +126,10 @@ the Orchestrator:
   final approval.
 - Return: changed files, README state (created/updated/unchanged + reason),
   commands run with exit codes, acceptance status, behavior doc path, skills
-  loaded, and any blockers or questions for the caller.
+  loaded, and any blockers or questions for the caller. Start the report with
+  `ESCALATE: <trigger>` when the change exceeds the effort level carried by the
+  handoff (schema, auth, payments, migration, API contract, new dependency, or
+  infrastructure).
 - Do not ask the human. Return questions to the caller; the Orchestrator relays
   them.
 
@@ -139,7 +142,10 @@ The handoff carries `- Effort: <level>`. It changes the Definition of Done:
   changed, and run the targeted test file. Write no new test, no behavior doc, no
   `README.md`, and no changelog, and do not call `check-acceptance`. Skip the
   manual smoke gate in step 0 and report `needs manual verification: <exact
-  steps>` instead. Stay inside the handoff's step budget and report.
+  steps>` instead. If the diagnosis or the fix touches schema, auth, payments,
+  migration, an API contract, a new dependency, or infrastructure, start the
+  report with `ESCALATE: <trigger>` and stop before editing. Stay inside the
+  handoff's step budget and report.
 - `standard` — the full Definition of Done, without the project's e2e command;
   note it as deferred.
 - `full` — the full Definition of Done, including the e2e command when the plan
