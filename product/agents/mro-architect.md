@@ -106,6 +106,21 @@ must:
    suite (`<TEST_CMD>` with no filter) runs once under the Implementer, not once
    per criterion.
 
+6. Cap a stage at about 10 criteria. If a stage needs 27 criteria to describe a
+   table, the plan is over-specified and the review cost multiplies.
+7. At most 2 `manual:` criteria per plan. A `manual:` criterion costs human time
+   and cannot be re-verified; an automatable command is always preferred.
+8. Name the reference implementation for any UI work
+   (`src/app/admin/_components/users-table.view.tsx`, the shared `FormSheet`,
+   `ResponsiveTable`, ...) so the first build matches the house pattern instead
+   of being rejected twice.
+9. `review_level` follows risk, not the presence of UI: auth, payments,
+   migration, infrastructure, a contract change or a new dependency is `full`;
+   a read-only page with no mutation is at most `reviewed`.
+10. When a read-only feature's data already flows through a port, the mock stage
+    and the real stage share the same wiring. Say so in the plan: the backend
+    stage is an adapter swap, not a rebuild of the same table.
+
 The status legend is fixed:
 
 - `- [ ]` pending — not yet proven.

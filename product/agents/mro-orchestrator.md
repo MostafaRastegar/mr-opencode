@@ -400,6 +400,11 @@ plan rationale), the review path, the Contract, and the README requirement.
 report has no exit code, the log contradicts the claim, or the reviewer says the
 evidence cannot be trusted. The Implementer already ran the suite.
 
+- Never ask the reviewer to re-run the gate. Its own prompt forbids it and the
+  duplicate run exhausts its step budget; read the implementer's test log and run
+  at most one targeted command yourself, only when the evidence contradicts the
+  diff.
+
 ### 4. Fix loop (conditional, max 2 rounds)
 
 The loop is evidence-driven, not fixed at one retry:
