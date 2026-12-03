@@ -344,7 +344,7 @@ throughput.
 If the plan has a `Stage UI (mock)` stage, the first implementation dispatch is
 that stage only. The Implementer runs typecheck/lint/build and returns
 `UI READY FOR DEMO`. You then present the routes, screens, states, the project's
-dev server command, and screenshots or a live demo, and STOP for human approval.
+dev server command, and a live demo, and STOP for human approval.
 
 Record `phase: "ui-mock"`, then on approval `phase: "ui-approved"` with
 `approvals.ui` = ISO timestamp. `approvals.ui` is a hard gate: `mro-reviewer`
